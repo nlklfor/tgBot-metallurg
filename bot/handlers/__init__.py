@@ -1,3 +1,3 @@
-from . import alerts, contact, faq, operator, start, status
+from . import alerts, contact, faq, operator, start, status, widget
 
-__all__ = ["alerts", "contact", "faq", "operator", "start", "status"]
+__all__ = ["alerts", "contact", "faq", "operator", "start", "status", "widget"]

@@ -48,7 +48,7 @@ async def subscribe_chat_to_order(order_number: str, chat_id: int) -> tuple[str,
              WHERE order_number = $1
                AND (customer_chat_id IS NULL OR customer_chat_id = $2)
          RETURNING order_number, status::text AS status, tracking_number,
-                   shipping_zone, current_status_index
+                   shipping_zone, current_status_index, customer_widget_message_id
             """,
             order_number,
             chat_id,
@@ -63,7 +63,38 @@ async def unlink_order(order_number: str) -> bool:
     """Operator command: stop updates for an order. True if the order exists."""
     async with db() as conn:
         result = await conn.execute(
-            "UPDATE public.orders SET customer_chat_id = NULL, notified_state = NULL WHERE order_number = $1",
+            """
+            UPDATE public.orders
+               SET customer_chat_id = NULL, notified_state = NULL, customer_widget_message_id = NULL
+             WHERE order_number = $1
+            """,
             order_number,
         )
     return result.endswith(" 1")
+
+
+async def set_widget_message(order_number: str, message_id: int | None) -> None:
+    """Remembers (or forgets, with None) the live tracker message for an order."""
+    async with db() as conn:
+        await conn.execute(
+            "UPDATE public.orders SET customer_widget_message_id = $2 WHERE order_number = $1",
+            order_number,
+            message_id,
+        )
+
+
+async def get_order_for_widget(chat_id: int, message_id: int) -> Optional[dict]:
+    """The order whose tracker is message `message_id` in chat `chat_id` (REFRESH taps)."""
+    async with db() as conn:
+        row = await conn.fetchrow(
+            """
+            SELECT order_number, status::text AS status, tracking_number,
+                   shipping_zone, current_status_index
+              FROM public.orders
+             WHERE customer_chat_id = $1 AND customer_widget_message_id = $2
+             LIMIT 1
+            """,
+            chat_id,
+            message_id,
+        )
+    return dict(row) if row else None
