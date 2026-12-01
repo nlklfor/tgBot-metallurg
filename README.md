@@ -17,7 +17,11 @@
 
 The command menu is set on every start (`setMyCommands`, list in `bot/constants.py`).
 
-**Order updates:** the website's order-confirmed screen links to `t.me/metallurgTm_bot?start=MTL-XXXXXX`. The bot links that chat to the order (`orders.customer_chat_id`, first chat wins) and then messages it whenever the order's status or TTN changes (checked every 60s, `bot/services/order_updates.py`).
+**Order updates:** the website's order-confirmed screen links to `t.me/metallurgTm_bot?start=MTL-XXXXXX`. The bot links that chat to the order (`orders.customer_chat_id`, first chat wins) and sends a **live tracker widget** (Bot API 10.4): one message with the delivery pipeline, Nova Poshta status, TTN copy and a REFRESH button. On every status or TTN change (checked every 60s, `bot/services/order_updates.py`) the bot rewrites the widget silently (`editMessageWidgetData`, id in `orders.customer_widget_message_id`) and replies to it with a short ping so the customer gets a notification. If a widget can't be sent or was deleted, the bot sends a new one, or falls back to the full text message.
+
+**Status (2026-12):** Telegram has refused widgets from general bots since 2026-11-13 (`INPUT_MEDIA_WIDGET_NOT_ALLOWED`, [tdlib/telegram-bot-api#947](https://github.com/tdlib/telegram-bot-api/issues/947)). The bot notices the refusal, uses plain messages, and tries again every 6 hours, so the tracker switches on by itself once Telegram allows it.
+
+The widget's HTML is `bot/widgets/tracker.html` (routes and status labels are injected from `bot/constants.py`). Telegram limits: 32 KB of HTML, 4 KB after zlib, 1 KB of state, generic fonts only, no network — `tests/test_widget.py` checks the sizes. Open the file in a browser to preview it with demo data.
 
 The bot also messages everyone who opened it (`bot_users`, keyed by chat id, with or without an @username) when new products appear in the archive: at most once every 12 hours, skipping people who muted alerts or blocked the bot. The last check time lives in `bot_state`, so restarts don't miss or repeat a drop.
 
@@ -25,7 +29,7 @@ The bot also messages everyone who opened it (`bot_users`, keyed by chat id, wit
 
 | Component | Details |
 |-----------|---------|
-| **Framework** | [aiogram 3.15](https://github.com/aiogram/aiogram), long polling |
+| **Framework** | [aiogram 3.34](https://github.com/aiogram/aiogram) (Bot API 10.5, widgets), long polling |
 | **Language** | Python 3.10+ (production runs 3.13 on Railway) |
 | **Database** | Supabase Postgres via one `asyncpg` pool, as the `metallurg_bot` role (reads orders/products, writes only `bot_users`, `bot_state` and the two Telegram columns on `orders`) |
 | **Tracking** | Supabase edge function `nova-poshta-track` (only answers for TTNs that belong to an order) |
@@ -110,6 +114,7 @@ tgBot-metallurg/
 │   │   ├── status.py        # order lookup (/track, button, bare codes) — included last
 │   │   ├── alerts.py        # /alerts + mute/unmute buttons
 │   │   ├── operator.py      # /unlink (OPERATOR_CHAT_IDS only)
+│   │   ├── widget.py        # REFRESH taps in the tracker widget (widget_query)
 │   │   ├── faq.py
 │   │   └── contact.py
 │   ├── keyboards/           # reply + inline keyboards
@@ -117,12 +122,14 @@ tgBot-metallurg/
 │   │   ├── order.py         # orders queries (lookup, link, unlink)
 │   │   ├── users.py         # bot_users (save, alerts on/off, blocked)
 │   │   ├── state.py         # bot_state timestamps
+│   │   ├── widget.py        # live tracker: HTML build, state JSON, send / edit
 │   │   ├── nova_poshta.py   # calls the nova-poshta-track edge function
 │   │   ├── notify.py        # "new items in the archive" broadcast loop
 │   │   └── order_updates.py # per-order status/TTN messages to subscribed chats
-│   └── states/orders.py     # FSM state for the lookup flow
+│   ├── states/orders.py     # FSM state for the lookup flow
+│   └── widgets/tracker.html # tracker widget (HTML/CSS/JS, rendered by Telegram)
 ├── database/connection.py   # asyncpg pool (`async with db() as conn`)
-└── tests/test_text.py       # unittest, stdlib only
+└── tests/                   # unittest, stdlib only (text helpers, widget limits)
 ```
 
 The database schema lives in the website repo: `supabase/schema.sql`.

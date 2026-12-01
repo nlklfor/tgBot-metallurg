@@ -12,7 +12,7 @@ from aiogram.enums import ParseMode
 from aiogram.types import BotCommand
 
 from bot.constants import COMMANDS
-from bot.handlers import alerts, contact, faq, operator, start, status
+from bot.handlers import alerts, contact, faq, operator, start, status, widget
 from bot.services.notify import start_notify_loop
 from bot.services.order_updates import start_order_updates_loop
 from config import TOKEN
@@ -45,6 +45,7 @@ async def main():
     # accepts any text.
     dp.include_router(start.router)
     dp.include_router(operator.router)
+    dp.include_router(widget.router)
     dp.include_router(alerts.router)
     dp.include_router(faq.router)
     dp.include_router(contact.router)

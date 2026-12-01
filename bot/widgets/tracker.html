@@ -1,0 +1,128 @@
+<!doctype html>
+<html>
+<head>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { background: #000; color: #fff; font-family: monospace; font-size: 12px; line-height: 1.5; }
+#w { padding: 14px 14px 12px; }
+.row { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.eye { font-size: 10px; letter-spacing: .15em; color: #9ca3af; }
+.live { font-size: 10px; letter-spacing: .15em; color: #22c55e; display: flex; align-items: center; gap: 6px; }
+.dot { width: 6px; height: 6px; background: #22c55e; }
+.code { font-size: 20px; font-weight: 700; letter-spacing: .06em; margin-top: 6px; }
+.st { font-size: 11px; letter-spacing: .1em; margin-top: 2px; color: #d1d5db; }
+.rule { height: 1px; background: #1f2937; margin: 12px 0; }
+.steps { display: flex; flex-direction: column; gap: 0; }
+.s { display: flex; gap: 10px; align-items: stretch; }
+.rail { width: 10px; display: flex; flex-direction: column; align-items: center; }
+.box { width: 10px; height: 10px; border: 1px solid #4b5563; margin-top: 4px; flex: none; }
+.line { width: 1px; flex: 1; background: #374151; min-height: 10px; }
+.s.done .box { background: #fff; border-color: #fff; }
+.s.done .line { background: #fff; }
+.s.now .box { background: #22c55e; border-color: #22c55e; animation: br 2.4s ease-in-out infinite; }
+.lbl { padding-bottom: 8px; font-size: 11px; letter-spacing: .08em; color: #6b7280; }
+.s.done .lbl { color: #9ca3af; }
+.s.now .lbl { color: #fff; font-weight: 700; }
+@keyframes br { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
+.np { font-size: 11px; color: #d1d5db; }
+.np b { color: #fff; font-weight: 700; }
+.ttn { font-size: 13px; letter-spacing: .08em; font-weight: 700; }
+.btns { display: flex; gap: 8px; margin-top: 12px; }
+button { flex: 1; height: 36px; border: 1px solid #fff; background: #000; color: #fff; font-family: monospace; font-size: 11px; letter-spacing: .12em; font-weight: 700; }
+button.p { background: #fff; color: #000; }
+button.s2 { flex: none; padding: 0 10px; height: 26px; font-size: 10px; border-color: #4b5563; color: #d1d5db; }
+.foot { margin-top: 10px; font-size: 10px; letter-spacing: .12em; color: #6b7280; }
+.err { color: #ef4444; }
+.cx { border: 1px solid #ef4444; color: #ef4444; padding: 10px; font-size: 11px; letter-spacing: .1em; }
+</style>
+</head>
+<body>
+<div id="w"></div>
+<script>
+var ROUTES = __ROUTES__;
+var STATUS = __STATUS__;
+var SITE = __SITE__;
+var W = window.TelegramWidget;
+
+function esc(v) {
+  return String(v == null ? "" : v).replace(/[&<>"]/g, function (c) {
+    return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c];
+  });
+}
+
+function state() {
+  var raw = W ? W.chatData : null;
+  try { return raw ? JSON.parse(raw) : null; } catch (e) { return null; }
+}
+
+var busy = false;
+var note = "";
+
+function render(d) {
+  d = d || state();
+  var el = document.getElementById("w");
+  if (!d) { el.innerHTML = '<p class="eye">// LIVE_TRACKER</p><p class="st">CONNECTING...</p>'; return; }
+  if (d.m) { el.innerHTML = '<p class="eye">// LIVE_TRACKER</p><p class="code">' + esc(d.c) + '</p><p class="st">// TRACKER_MOVED / see the newer message below</p>'; return; }
+  var h = '<div class="row"><span class="eye">// LIVE_TRACKER</span>';
+  h += d.s === "cancelled" || d.s === "completed" ? "" : '<span class="live"><span class="dot"></span>LIVE</span>';
+  h += "</div>";
+  h += '<p class="code">' + esc(d.c) + "</p>";
+  h += '<p class="st">STATUS: ' + esc(STATUS[d.s] || "[ UNKNOWN ]") + "</p>";
+  h += '<div class="rule"></div>';
+  if (d.s === "cancelled") {
+    h += '<p class="cx">// ORDER_CANCELLED / no delivery in progress</p>';
+  } else {
+    var r = ROUTES[d.z] || ROUTES.I;
+    var cur = d.s === "completed" ? r.length : Math.max(0, Math.min(d.i || 0, r.length - 1));
+    h += '<div class="steps">';
+    for (var k = 0; k < r.length; k++) {
+      var cls = k < cur ? "done" : k === cur ? "now" : "";
+      h += '<div class="s ' + cls + '"><div class="rail"><div class="box"></div>' + (k < r.length - 1 ? '<div class="line"></div>' : "") + '</div><p class="lbl">' + esc(r[k]) + "</p></div>";
+    }
+    h += "</div>";
+  }
+  if (d.t && d.s !== "cancelled") {
+    h += '<div class="rule"></div><p class="eye">// NOVA_POSHTA</p>';
+    if (d.n) h += '<p class="np"><b>' + esc(d.n) + "</b>" + (d.y ? " / " + esc(d.y) : "") + "</p>";
+    h += '<div class="row" style="margin-top:4px"><span class="ttn">' + esc(d.t) + '</span><button class="s2" id="cp">COPY</button></div>';
+  }
+  h += '<div class="btns">';
+  if (d.s === "completed") h += '<button class="p" id="rep">FILE_REPORT</button>';
+  else if (d.t && d.z === "U" && d.s !== "cancelled") h += '<button class="p" id="np">TRACK_ON_NP</button>';
+  if (d.s !== "cancelled" && d.s !== "completed") h += '<button id="rf">' + (busy ? "SYNCING..." : "REFRESH") + "</button>";
+  h += "</div>";
+  h += '<p class="foot' + (note ? " err" : "") + '">' + esc(note || "UPDATED " + (d.u || "--")) + "</p>";
+  el.innerHTML = h;
+  bind(d);
+}
+
+function on(id, fn) { var b = document.getElementById(id); if (b) b.addEventListener("click", fn); }
+
+function bind(d) {
+  on("cp", function () { if (W) W.copyText(d.t); note = ""; });
+  on("np", function () { if (W) W.openLink("https://novaposhta.ua/tracking/?cargo_number=" + encodeURIComponent(d.t)); });
+  on("rep", function () { if (W) W.openLink(SITE + "/orders#field-reports"); });
+  on("rf", function () {
+    if (!W || busy) return;
+    busy = true; note = ""; render(d);
+    W.request("refresh").then(function (a) {
+      busy = false;
+      var nd = null;
+      try { nd = a && a.result ? JSON.parse(a.result) : null; } catch (e) {}
+      render(nd || state());
+    }, function (e) {
+      busy = false;
+      note = e && e.code === "RATE_LIMITED" ? "// TOO_FAST / try again in a minute" : "// SYNC_FAILED / try again";
+      render(d);
+    });
+  });
+}
+
+render(W ? null : { c: "MTL-7K2QPX", z: "U", i: 2, s: "shipped", t: "20450000000000", n: "Прибув у відділення", y: "Львів", u: "26.11 14:02" });
+if (W) {
+  W.onEvent("chatDataChanged", function () { note = ""; render(); });
+  W.ready();
+}
+</script>
+</body>
+</html>

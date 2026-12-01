@@ -1,4 +1,5 @@
 import html
+import json
 import logging
 
 from aiogram import Router
@@ -9,8 +10,10 @@ from aiogram.types import Message
 from bot.constants import START_MESSAGE, STATUS_MAP, TOO_MANY_ATTEMPTS, route_for, stage_index
 from bot.handlers.status import is_rate_limited
 from bot.keyboards.main import main_keyboard
-from bot.services.order import subscribe_chat_to_order
+from bot.services.nova_poshta import get_np_status
+from bot.services.order import set_widget_message, subscribe_chat_to_order
 from bot.services.users import save_bot_user
+from bot.services.widget import send_tracker, update_tracker, widgets_blocked
 from bot.text import normalize_code
 
 logger = logging.getLogger(__name__)
@@ -56,6 +59,8 @@ async def start_with_order(message: Message, command: CommandObject, state: FSMC
             "to another Telegram account. Press [ CONTACT_OPERATOR ] if this is your order."
         )
     else:
+        if await _send_live_tracker(message, code, order):
+            return
         route = route_for(order)
         lines = [
             "<b>// UPDATES_LINKED</b>",
@@ -71,6 +76,30 @@ async def start_with_order(message: Message, command: CommandObject, state: FSMC
         text = "\n".join(lines)
 
     await message.answer(text, reply_markup=main_keyboard())
+
+
+async def _send_live_tracker(message: Message, code: str, order: dict) -> bool:
+    """Sends the live tracker widget for a freshly linked order (its caption says
+    the order is linked). False → the caller sends the plain text instead."""
+    bot = message.bot
+    if widgets_blocked():
+        return False
+    ttn = order.get("tracking_number")
+    np = None
+    if ttn and order.get("shipping_zone") == "Ukraine" and order["status"] != "cancelled":
+        np = await get_np_status(ttn)
+    message_id = await send_tracker(bot, message.chat.id, {**order, "order_number": code}, np)
+    if not message_id:
+        return False
+    old_id = order.get("customer_widget_message_id")
+    try:
+        await set_widget_message(code, message_id)
+    except Exception:
+        logger.exception("set_widget_message(%s) failed", code)
+    if old_id and old_id != message_id:
+        # The previous tracker freezes; point it to the new one.
+        await update_tracker(bot, message.chat.id, old_id, json.dumps({"c": code, "m": 1}))
+    return True
 
 
 @router.message(CommandStart())
