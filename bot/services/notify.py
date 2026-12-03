@@ -31,7 +31,17 @@ SENT_KEY = "drop_alert_sent_at"
 
 async def _has_new_products(since: datetime) -> bool:
     async with db() as conn:
-        return await conn.fetchval("SELECT EXISTS (SELECT 1 FROM public.products WHERE created_at > $1)", since)
+        # A DECLASSIFIED drop counts as new at its drop time, not when it was created.
+        return await conn.fetchval(
+            """
+            SELECT EXISTS (
+              SELECT 1 FROM public.products
+               WHERE coalesce(drop_at, created_at) > $1
+                 AND coalesce(drop_at, created_at) <= now()
+            )
+            """,
+            since,
+        )
 
 
 async def _send(bot: Bot, chat_id: int) -> bool:
