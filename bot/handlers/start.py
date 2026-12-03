@@ -7,9 +7,10 @@ from aiogram.filters import CommandObject, CommandStart
 from aiogram.fsm.context import FSMContext
 from aiogram.types import Message
 
-from bot.constants import START_MESSAGE, STATUS_MAP, TOO_MANY_ATTEMPTS, route_for, stage_index
+from bot.constants import START_MESSAGE, STATUS_MAP, SYSTEM_ERROR, TOO_MANY_ATTEMPTS, route_for, stage_index
 from bot.handlers.status import is_rate_limited
 from bot.keyboards.main import main_keyboard
+from bot.services.drops import declassified_text, drop_stamp, object_keyboard, product_id_from_payload, subscribe
 from bot.services.nova_poshta import get_np_status
 from bot.services.order import set_widget_message, subscribe_chat_to_order
 from bot.services.users import save_bot_user
@@ -32,6 +33,10 @@ async def _remember_user(message: Message) -> None:
 async def start_with_order(message: Message, command: CommandObject, state: FSMContext):
     await state.clear()
     await _remember_user(message)
+    product_id = product_id_from_payload(command.args)
+    if product_id:
+        await _arm_drop(message, product_id)
+        return
     code = normalize_code(command.args)
     if not code:
         await start(message, state)
@@ -76,6 +81,29 @@ async def start_with_order(message: Message, command: CommandObject, state: FSMC
         text = "\n".join(lines)
 
     await message.answer(text, reply_markup=main_keyboard())
+
+
+async def _arm_drop(message: Message, product_id: str) -> None:
+    """NOTIFY_ME from a DECLASSIFIED drop page."""
+    try:
+        result, product = await subscribe(product_id, message.chat.id)
+    except Exception:
+        logger.exception("drop subscribe(%s) failed", product_id)
+        await message.answer(SYSTEM_ERROR, reply_markup=main_keyboard())
+        return
+    if result == "missing":
+        await message.answer("<b>// ERROR_404</b>\n\nThis drop doesn't exist anymore.", reply_markup=main_keyboard())
+    elif result == "released":
+        await message.answer(
+            declassified_text(product["name"]), reply_markup=object_keyboard(product["slug"])
+        )
+    else:
+        await message.answer(
+            "<b>// NOTIFY_ME: ARMED</b>\n\n"
+            f"Classified object, drop {drop_stamp(product['drop_at'])} Kyiv.\n"
+            "You'll get a message here at T-0.",
+            reply_markup=main_keyboard(),
+        )
 
 
 async def _send_live_tracker(message: Message, code: str, order: dict) -> bool:

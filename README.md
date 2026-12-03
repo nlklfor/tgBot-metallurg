@@ -23,6 +23,8 @@ The command menu is set on every start (`setMyCommands`, list in `bot/constants.
 
 The widget's HTML is `bot/widgets/tracker.html` (routes and status labels are injected from `bot/constants.py`). Telegram limits: 32 KB of HTML, 4 KB after zlib, 1 KB of state, generic fonts only, no network — `tests/test_widget.py` checks the sizes. Open the file in a browser to preview it with demo data.
 
+**DECLASSIFIED drops:** a product with `drop_at` in the future is classified on the site. Its NOTIFY_ME button opens `t.me/metallurgTm_bot?start=drop_<product id>`; the bot stores the chat in `drop_subscriptions` and, every 30 s, messages the chats whose drop time has passed (`bot/services/drops.py`).
+
 The bot also messages everyone who opened it (`bot_users`, keyed by chat id, with or without an @username) when new products appear in the archive: at most once every 12 hours, skipping people who muted alerts or blocked the bot. The last check time lives in `bot_state`, so restarts don't miss or repeat a drop.
 
 ## TECHNICAL SPECIFICATIONS 🛠️
@@ -124,6 +126,7 @@ tgBot-metallurg/
 │   │   ├── state.py         # bot_state timestamps
 │   │   ├── widget.py        # live tracker: HTML build, state JSON, send / edit
 │   │   ├── nova_poshta.py   # calls the nova-poshta-track edge function
+│   │   ├── drops.py         # NOTIFY_ME subscriptions + T-0 messages
 │   │   ├── notify.py        # "new items in the archive" broadcast loop
 │   │   └── order_updates.py # per-order status/TTN messages to subscribed chats
 │   ├── states/orders.py     # FSM state for the lookup flow
