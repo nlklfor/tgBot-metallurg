@@ -12,6 +12,7 @@ from bot.handlers.status import is_rate_limited
 from bot.keyboards.main import main_keyboard
 from bot.services.drops import declassified_text, drop_stamp, object_keyboard, product_id_from_payload, subscribe
 from bot.services.nova_poshta import get_np_status
+from bot.services.offers import link_chat, link_code_from_payload, linked_text
 from bot.services.order import set_widget_message, subscribe_chat_to_order
 from bot.services.users import save_bot_user
 from bot.services.widget import send_tracker, update_tracker, widgets_blocked
@@ -36,6 +37,10 @@ async def start_with_order(message: Message, command: CommandObject, state: FSMC
     product_id = product_id_from_payload(command.args)
     if product_id:
         await _arm_drop(message, product_id)
+        return
+    link_code = link_code_from_payload(command.args)
+    if link_code:
+        await _link_offer(message, link_code)
         return
     code = normalize_code(command.args)
     if not code:
@@ -104,6 +109,23 @@ async def _arm_drop(message: Message, product_id: str) -> None:
             "You'll get a message here at T-0.",
             reply_markup=main_keyboard(),
         )
+
+
+async def _link_offer(message: Message, link_code: str) -> None:
+    """ALSO_GET_IT_IN_TELEGRAM after a MAKE_OFFER on the site."""
+    try:
+        result, row = await link_chat(link_code, message.chat.id)
+    except Exception:
+        logger.exception("link_chat(offer) failed")
+        await message.answer(SYSTEM_ERROR, reply_markup=main_keyboard())
+        return
+    if result == "missing":
+        text = "<b>// ERROR_404</b>\n\nThis offer link doesn't exist."
+    elif result == "taken":
+        text = "<b>// ACCESS_DENIED</b>\n\nThis offer already sends its answer to another Telegram account."
+    else:
+        text = linked_text(row)
+    await message.answer(text, reply_markup=main_keyboard())
 
 
 async def _send_live_tracker(message: Message, code: str, order: dict) -> bool:

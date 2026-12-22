@@ -15,6 +15,7 @@ from bot.constants import COMMANDS
 from bot.handlers import alerts, contact, faq, operator, start, status, widget
 from bot.services.drops import start_drop_loop
 from bot.services.notify import start_notify_loop
+from bot.services.offers import start_offer_loop
 from bot.services.order_updates import start_order_updates_loop
 from config import TOKEN
 from database.connection import close_pool, db, init_pool
@@ -57,6 +58,7 @@ async def main():
         asyncio.create_task(start_notify_loop(bot)),
         asyncio.create_task(start_order_updates_loop(bot)),
         asyncio.create_task(start_drop_loop(bot)),
+        asyncio.create_task(start_offer_loop(bot)),
     ]
     try:
         await dp.start_polling(bot)

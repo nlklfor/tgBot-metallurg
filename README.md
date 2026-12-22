@@ -25,6 +25,8 @@ The widget's HTML is `bot/widgets/tracker.html` (routes and status labels are in
 
 **DECLASSIFIED drops:** a product with `drop_at` in the future is classified on the site. Its NOTIFY_ME button opens `t.me/metallurgTm_bot?start=drop_<product id>`; the bot stores the chat in `drop_subscriptions` and, every 30 s, messages the chats whose drop time has passed (`bot/services/drops.py`).
 
+**MAKE_OFFER:** after a customer sends an offer on the site, its `ALSO_GET_IT_IN_TELEGRAM` button opens `t.me/metallurgTm_bot?start=offer_<link code>`; the bot stores the chat on the offer (`offers.customer_chat_id`) and, every 30 s, sends the answer once it changes: accepted (with a `[ CHECKOUT ]` link), declined, or hold ended (`bot/services/offers.py`). Needs the `metallurg_bot` grants from the site's `20261220120000_make_offer` migration (already applied).
+
 The bot also messages everyone who opened it (`bot_users`, keyed by chat id, with or without an @username) when new products appear in the archive: at most once every 12 hours, skipping people who muted alerts or blocked the bot. The last check time lives in `bot_state`, so restarts don't miss or repeat a drop.
 
 ## TECHNICAL SPECIFICATIONS 🛠️
@@ -127,6 +129,7 @@ tgBot-metallurg/
 │   │   ├── widget.py        # live tracker: HTML build, state JSON, send / edit
 │   │   ├── nova_poshta.py   # calls the nova-poshta-track edge function
 │   │   ├── drops.py         # NOTIFY_ME subscriptions + T-0 messages
+│   │   ├── offers.py        # MAKE_OFFER: link a chat, send the answer
 │   │   ├── notify.py        # "new items in the archive" broadcast loop
 │   │   └── order_updates.py # per-order status/TTN messages to subscribed chats
 │   ├── states/orders.py     # FSM state for the lookup flow
