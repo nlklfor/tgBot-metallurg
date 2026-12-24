@@ -9,7 +9,7 @@ import sys
 from aiogram import Bot, Dispatcher
 from aiogram.client.default import DefaultBotProperties
 from aiogram.enums import ParseMode
-from aiogram.types import BotCommand
+from aiogram.types import BotCommand, MenuButtonWebApp, WebAppInfo
 
 from bot.constants import COMMANDS
 from bot.handlers import alerts, contact, faq, operator, start, status, widget
@@ -17,7 +17,7 @@ from bot.services.drops import start_drop_loop
 from bot.services.notify import start_notify_loop
 from bot.services.offers import start_offer_loop
 from bot.services.order_updates import start_order_updates_loop
-from config import TOKEN
+from config import SITE_URL, TOKEN
 from database.connection import close_pool, db, init_pool
 
 logging.basicConfig(level=logging.INFO, stream=sys.stdout)
@@ -42,6 +42,14 @@ async def main():
     await test_db()
     await bot.delete_webhook(drop_pending_updates=True)
     await bot.set_my_commands([BotCommand(command=c, description=d) for c, d in COMMANDS])
+    # Telegram Mini App: the button next to the message field opens the site
+    # inside Telegram. Commands are still there when you type "/".
+    try:
+        await bot.set_chat_menu_button(
+            menu_button=MenuButtonWebApp(text="OPEN_ARCHIVE", web_app=WebAppInfo(url=f"{SITE_URL}/"))
+        )
+    except Exception:
+        logging.exception("Could not set the OPEN_ARCHIVE menu button")
 
     # Order matters: status goes last because its "waiting for a code" handler
     # accepts any text.

@@ -22,6 +22,7 @@ from aiogram import Bot
 from aiogram.exceptions import TelegramBadRequest
 
 from bot.constants import INTERNATIONAL_ROUTE, LOCAL_ROUTE, STATUS_MAP
+from bot.services.nova_poshta import np_status_text
 from config import SITE_URL
 
 logger = logging.getLogger(__name__)
@@ -79,7 +80,7 @@ def widget_state(order: dict, np: dict | None = None) -> str:
     if order.get("tracking_number"):
         state["t"] = order["tracking_number"]
     if np:
-        state["n"] = str(np.get("status_raw") or np.get("status") or "")[:120]
+        state["n"] = np_status_text(np)[:120]
         state["y"] = str(np.get("city_recipient") or "")[:60]
     out = json.dumps(state, ensure_ascii=False, separators=(",", ":"))
     while len(out.encode("utf-8")) > MAX_STATE_BYTES and state.get("n"):

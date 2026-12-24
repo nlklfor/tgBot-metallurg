@@ -25,6 +25,10 @@ The widget's HTML is `bot/widgets/tracker.html` (routes and status labels are in
 
 **DECLASSIFIED drops:** a product with `drop_at` in the future is classified on the site. Its NOTIFY_ME button opens `t.me/metallurgTm_bot?start=drop_<product id>`; the bot stores the chat in `drop_subscriptions` and, every 30 s, messages the chats whose drop time has passed (`bot/services/drops.py`).
 
+**Mini App:** on start the bot sets the chat menu button to `OPEN_ARCHIVE`, which opens `SITE_URL` inside Telegram (the site allows framing by `web.telegram.org` only and calls Telegram's event bridge itself, no Telegram script). Commands stay available by typing `/`.
+
+**Nova Poshta not scanned yet:** status 3 ("Номер не знайдено") / 102 shows as `NP_NO_DATA_YET (not scanned yet)` in `/track` and the tracker.
+
 **MAKE_OFFER:** after a customer sends an offer on the site, its `ALSO_GET_IT_IN_TELEGRAM` button opens `t.me/metallurgTm_bot?start=offer_<link code>`; the bot stores the chat on the offer (`offers.customer_chat_id`) and, every 30 s, sends the answer once it changes: accepted (with a `[ CHECKOUT ]` link), declined, or hold ended (`bot/services/offers.py`). Needs the `metallurg_bot` grants from the site's `20261220120000_make_offer` migration (already applied).
 
 The bot also messages everyone who opened it (`bot_users`, keyed by chat id, with or without an @username) when new products appear in the archive: at most once every 12 hours, skipping people who muted alerts or blocked the bot. The last check time lives in `bot_state`, so restarts don't miss or repeat a drop.

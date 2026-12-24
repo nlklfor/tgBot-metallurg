@@ -20,7 +20,7 @@ from bot.constants import (
 )
 from bot.keyboards.main import main_keyboard
 from bot.keyboards.tracking import tracking_keyboard
-from bot.services.nova_poshta import get_np_status
+from bot.services.nova_poshta import get_np_status, np_status_text
 from bot.services.order import get_order_by_number
 from bot.states.orders import OrderStates
 from bot.text import build_stepper, format_uah, mask_contact, mask_name, normalize_code
@@ -55,7 +55,7 @@ def _np_block(ttn: str | None, np_data: dict | None, is_cancelled: bool) -> str:
     safe_ttn = html.escape(ttn)
     if not np_data:
         return f"\n\n<b>// NOVA_POSHTA</b>\nTTN: <code>{safe_ttn}</code>\n<i>// NP_STATUS_UNAVAILABLE</i>"
-    np_status = html.escape(str(np_data.get("status_raw") or np_data.get("status") or "—"))
+    np_status = html.escape(np_status_text(np_data))
     city = html.escape(str(np_data.get("city_recipient") or "—"))
     warehouse = html.escape(str(np_data.get("warehouse_recipient") or "—"))
     delivered_at = html.escape(str(np_data.get("actual_date") or np_data.get("scheduled_date") or "—")[:10])
