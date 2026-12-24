@@ -2,6 +2,17 @@ import aiohttp
 from config import SUPABASE_URL, SUPABASE_ANON_KEY
 
 
+# Nova Poshta status 3 ("Номер не знайдено") / 102: the waybill exists, but
+# the parcel hasn't been scanned yet. Shown as NP_NO_DATA_YET, not as an error.
+NP_NO_DATA_YET = "NP_NO_DATA_YET (not scanned yet)"
+
+
+def np_status_text(np: dict) -> str:
+    if np.get("no_data_yet") or str(np.get("status_code") or "") in ("3", "102"):
+        return NP_NO_DATA_YET
+    return str(np.get("status_raw") or np.get("status") or "—")
+
+
 async def get_np_status(ttn: str) -> dict | None:
     if not SUPABASE_URL or not SUPABASE_ANON_KEY:
         return None
